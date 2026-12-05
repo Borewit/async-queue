@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {AsyncQueue, QueueClosedError, QueueFullError} from '../lib/queue.js';
+import {AsyncQueue, QueueClosedError, QueueFullError} from '@borewit/async-queue';
 
 describe('AsyncQueue', () => {
 
@@ -85,8 +85,8 @@ describe('AsyncQueue', () => {
         // Call next() without pushing anything. It should wait.
         const promise = queue.next().then(() => { resolved = true; });
 
-        // Wait a short time to simulate asynchronous delay.
-        await new Promise(resolve => setTimeout(resolve, 50));
+        // A timer only fires after all pending promise reactions have run.
+        await new Promise(resolve => setTimeout(resolve));
         expect(resolved).toBe(false);
 
         // Now push an item and the waiting promise should resolve.
@@ -261,6 +261,16 @@ describe('AsyncQueue', () => {
                 break;
             }
             expect(await queue.next()).toBe(2);
+        });
+
+        it('should return an iterator which is iterable itself', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.close();
+            const iterator = queue[Symbol.asyncIterator]();
+            expect(iterator[Symbol.asyncIterator]()).toBe(iterator);
+            expect(await iterator.next()).toEqual({done: false, value: 1});
+            expect(await iterator.next()).toEqual({done: true, value: undefined});
         });
 
         it('should yield undefined items without ending the iteration', async () => {
