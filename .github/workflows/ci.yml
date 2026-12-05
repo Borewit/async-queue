@@ -4,6 +4,9 @@ on:
     branches: [ "master" ]
   push:
 
+permissions:
+  contents: read
+
 jobs:
 
   build:
@@ -12,23 +15,23 @@ jobs:
 
     steps:
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24.x
 
       - name: Enable Corepack
         run: corepack enable
 
-      - name: Yarn install
-        run: yarn install
+      - name: Install dependencies
+        run: yarn install --immutable
 
       - name: Build
         run: yarn run build
 
       - name: Upload build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build
           path: |
@@ -46,6 +49,7 @@ jobs:
       YARN_IGNORE_NODE: 1
 
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         node-version: [22.x, 24.x, 26.x]
@@ -53,10 +57,10 @@ jobs:
     steps:
 
       - name: 'Checkout the repository'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Test with Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
 
@@ -68,10 +72,10 @@ jobs:
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        run: yarn install --immutable
 
       - name: Download build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: build
           path: lib
@@ -82,7 +86,7 @@ jobs:
   test-bun:
     name: Bun
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
 
     needs: build
 
@@ -90,28 +94,34 @@ jobs:
       YARN_IGNORE_NODE: 1
 
     strategy:
+      fail-fast: false
       matrix:
-        os: [ ubuntu-latest ]
-        bun-version: [ 1.2 ]
+        bun-version: [ "1.2.x", "1.3.x", "1.4.x" ]
 
     steps:
 
       - name: 'Checkout the repository'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Install bun
+      # Yarn runs on Node.js, also when the tests run on Bun
+      - name: Setup Node.js 24 for dependencies
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+
+      - name: Setup Bun ${{ matrix.bun-version }}
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version-file: ${{ matrix.bun-version }}
+          bun-version: ${{ matrix.bun-version }}
 
       - name: Enable Corepack
         run: corepack enable
 
       - name: Install dependencies
-        run: yarn install
+        run: yarn install --immutable
 
       - name: Download build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: build
           path: lib
