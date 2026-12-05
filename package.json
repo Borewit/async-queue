@@ -14,7 +14,7 @@
 		"clean": "del-cli 'lib/**/*.js' 'lib/**/*.d.ts'",
 		"compile": "tsc -p lib && tsc -p test",
 		"build": "yarn run clean && yarn run compile",
-		"test": "mocha"
+		"test": "vitest run"
 	},
 	"files": [
 		"lib/**/*.js",
@@ -28,13 +28,10 @@
 	"repository": "https://github.com/Borewit/async-queue",
 	"packageManager": "yarn@4.6.0",
 	"devDependencies": {
-		"@types/chai": "^5.0.1",
-		"@types/mocha": "^10.0.10",
-		"chai": "^5.2.0",
 		"del-cli": "^6.0.0",
-		"mocha": "^11.1.0",
-		"ts-node": "^10.9.2",
-		"typescript": "^5.7.3"
+		"typescript": "^5.7.3",
+		"vite": "^8.4.1",
+		"vitest": "^5.1.2"
 	},
 	"keywords": [
 		"async",

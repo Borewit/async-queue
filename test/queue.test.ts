@@ -1,22 +1,21 @@
-import {describe, it} from 'mocha';
-import {expect} from 'chai';
+import {describe, expect, it} from 'vitest';
 import {AsyncQueue, QueueClosedError} from '../lib/queue.js';
 
-describe('await-queue', () => {
+describe('AsyncQueue', () => {
 
     it('add item to queue, read item from', async () => {
         const queue = new AsyncQueue<string>();
         queue.push('1');
 
         const message = await queue.next();
-        expect(message).to.be.equal('1');
+        expect(message).toBe('1');
     });
 
     it('should return an item that was pushed before calling next()', async () => {
         const queue = new AsyncQueue<number>();
         queue.push(1);
         const result = await queue.next();
-        expect(result).to.equal(1);
+        expect(result).toBe(1);
     });
 
     it('should resolve a waiting next() promise when an item is pushed', async () => {
@@ -24,7 +23,7 @@ describe('await-queue', () => {
         const promise = queue.next();
         queue.push(2);
         const result = await promise;
-        expect(result).to.equal(2);
+        expect(result).toBe(2);
     });
 
     it('should process multiple queued items in FIFO order', async () => {
@@ -36,9 +35,9 @@ describe('await-queue', () => {
         const result2 = await queue.next();
         const result3 = await queue.next();
 
-        expect(result1).to.equal(10);
-        expect(result2).to.equal(20);
-        expect(result3).to.equal(30);
+        expect(result1).toBe(10);
+        expect(result2).toBe(20);
+        expect(result3).toBe(30);
     });
 
     it('should resolve multiple waiting next() promises in FIFO order', async () => {
@@ -56,9 +55,9 @@ describe('await-queue', () => {
         const result2 = await promise2;
         const result3 = await promise3;
 
-        expect(result1).to.equal('first');
-        expect(result2).to.equal('second');
-        expect(result3).to.equal('third');
+        expect(result1).toBe('first');
+        expect(result2).toBe('second');
+        expect(result3).toBe('third');
     });
 
     it('should mix queued items and waiting promises correctly', async () => {
@@ -75,8 +74,8 @@ describe('await-queue', () => {
         queue.push(200);
         const result2 = await promise2;
 
-        expect(result1).to.equal(100);
-        expect(result2).to.equal(200);
+        expect(result1).toBe(100);
+        expect(result2).toBe(200);
     });
 
     it('should not resolve next() promise until push() is called', async () => {
@@ -88,12 +87,12 @@ describe('await-queue', () => {
 
         // Wait a short time to simulate asynchronous delay.
         await new Promise(resolve => setTimeout(resolve, 50));
-        expect(resolved).to.be.false;
+        expect(resolved).toBe(false);
 
         // Now push an item and the waiting promise should resolve.
         queue.push(500);
         await promise;
-        expect(resolved).to.be.true;
+        expect(resolved).toBe(true);
     });
 
     async function rejection(promise: Promise<unknown>): Promise<unknown> {
@@ -113,7 +112,7 @@ describe('await-queue', () => {
             const promise = queue.next({signal: controller.signal});
             const reason = new Error('gave up');
             controller.abort(reason);
-            expect(await rejection(promise)).to.equal(reason);
+            expect(await rejection(promise)).toBe(reason);
         });
 
         it('should not lose an item to an aborted next()', async () => {
@@ -124,7 +123,7 @@ describe('await-queue', () => {
             await rejection(abandoned);
 
             queue.push(1);
-            expect(await queue.next()).to.equal(1);
+            expect(await queue.next()).toBe(1);
         });
 
         it('should keep the order of the remaining consumers', async () => {
@@ -138,16 +137,16 @@ describe('await-queue', () => {
 
             queue.push('a');
             queue.push('b');
-            expect(await first).to.equal('a');
-            expect(await third).to.equal('b');
+            expect(await first).toBe('a');
+            expect(await third).toBe('b');
         });
 
         it('should reject without consuming when the signal is already aborted', async () => {
             const queue = new AsyncQueue<number>();
             queue.push(1);
             const reason = new Error('already aborted');
-            expect(await rejection(queue.next({signal: AbortSignal.abort(reason)}))).to.equal(reason);
-            expect(await queue.next()).to.equal(1);
+            expect(await rejection(queue.next({signal: AbortSignal.abort(reason)}))).toBe(reason);
+            expect(await queue.next()).toBe(1);
         });
 
         it('should ignore an abort after the item was delivered', async () => {
@@ -156,10 +155,10 @@ describe('await-queue', () => {
             const promise = queue.next({signal: controller.signal});
             queue.push(1);
             controller.abort();
-            expect(await promise).to.equal(1);
+            expect(await promise).toBe(1);
 
             queue.push(2);
-            expect(await queue.next()).to.equal(2);
+            expect(await queue.next()).toBe(2);
         });
     });
 
@@ -169,7 +168,7 @@ describe('await-queue', () => {
             const queue = new AsyncQueue<number>();
             const promise = queue.next();
             queue.close();
-            expect(await rejection(promise)).to.be.instanceOf(QueueClosedError);
+            expect(await rejection(promise)).toBeInstanceOf(QueueClosedError);
         });
 
         it('should deliver buffered items before reporting closed', async () => {
@@ -177,15 +176,15 @@ describe('await-queue', () => {
             queue.push(1);
             queue.push(2);
             queue.close();
-            expect(await queue.next()).to.equal(1);
-            expect(await queue.next()).to.equal(2);
-            expect(await rejection(queue.next())).to.be.instanceOf(QueueClosedError);
+            expect(await queue.next()).toBe(1);
+            expect(await queue.next()).toBe(2);
+            expect(await rejection(queue.next())).toBeInstanceOf(QueueClosedError);
         });
 
         it('should throw on push() after close()', () => {
             const queue = new AsyncQueue<number>();
             queue.close();
-            expect(() => queue.push(1)).to.throw(QueueClosedError);
+            expect(() => queue.push(1)).toThrow(QueueClosedError);
         });
 
         it('should be idempotent', async () => {
@@ -193,7 +192,7 @@ describe('await-queue', () => {
             queue.close();
             queue.close();
             queue.fail(new Error('too late'));
-            expect(await rejection(queue.next())).to.be.instanceOf(QueueClosedError);
+            expect(await rejection(queue.next())).toBeInstanceOf(QueueClosedError);
         });
     });
 
@@ -204,8 +203,8 @@ describe('await-queue', () => {
             const pending = queue.next();
             const error = new Error('source broke');
             queue.fail(error);
-            expect(await rejection(pending)).to.equal(error);
-            expect(await rejection(queue.next())).to.equal(error);
+            expect(await rejection(pending)).toBe(error);
+            expect(await rejection(queue.next())).toBe(error);
         });
 
         it('should discard buffered items', async () => {
@@ -213,13 +212,13 @@ describe('await-queue', () => {
             queue.push(1);
             const error = new Error('source broke');
             queue.fail(error);
-            expect(await rejection(queue.next())).to.equal(error);
+            expect(await rejection(queue.next())).toBe(error);
         });
 
         it('should throw on push() after fail()', () => {
             const queue = new AsyncQueue<number>();
             queue.fail(new Error('source broke'));
-            expect(() => queue.push(1)).to.throw(QueueClosedError);
+            expect(() => queue.push(1)).toThrow(QueueClosedError);
         });
     });
 
@@ -237,7 +236,7 @@ describe('await-queue', () => {
             for await (const item of queue) {
                 items.push(item);
             }
-            expect(items).to.deep.equal([1, 2]);
+            expect(items).toEqual([1, 2]);
         });
 
         it('should throw from the loop when the queue fails', async () => {
@@ -250,7 +249,7 @@ describe('await-queue', () => {
                     // no items expected
                 }
             })();
-            expect(await rejection(loop)).to.equal(error);
+            expect(await rejection(loop)).toBe(error);
         });
 
         it('should not close the queue when leaving the loop early', async () => {
@@ -258,10 +257,10 @@ describe('await-queue', () => {
             queue.push(1);
             queue.push(2);
             for await (const item of queue) {
-                expect(item).to.equal(1);
+                expect(item).toBe(1);
                 break;
             }
-            expect(await queue.next()).to.equal(2);
+            expect(await queue.next()).toBe(2);
         });
 
         it('should yield undefined items without ending the iteration', async () => {
@@ -274,7 +273,7 @@ describe('await-queue', () => {
             for await (const item of queue) {
                 items.push(item);
             }
-            expect(items).to.deep.equal([undefined, 1]);
+            expect(items).toEqual([undefined, 1]);
         });
     });
 
@@ -290,14 +289,14 @@ describe('await-queue', () => {
                     queue.push(pushed++);
                 }
                 for (let i = 0; i < 700; i++) {
-                    expect(await queue.next()).to.equal(expected++);
+                    expect(await queue.next()).toBe(expected++);
                 }
             }
             queue.close();
             for await (const item of queue) {
-                expect(item).to.equal(expected++);
+                expect(item).toBe(expected++);
             }
-            expect(expected).to.equal(pushed);
+            expect(expected).toBe(pushed);
         });
 
         it('should serve many waiting consumers in order, with some of them aborted', async () => {
@@ -317,7 +316,7 @@ describe('await-queue', () => {
             for (let i = 0; i < kept.length; i++) {
                 queue.push(i);
             }
-            expect(await Promise.all(kept)).to.deep.equal(kept.map((_, index) => index));
+            expect(await Promise.all(kept)).toEqual(kept.map((_, index) => index));
         });
     });
 
