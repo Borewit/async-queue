@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {AsyncQueue, QueueClosedError} from '../lib/queue.js';
+import {AsyncQueue, QueueClosedError, QueueFullError} from '../lib/queue.js';
 
 describe('AsyncQueue', () => {
 
@@ -433,6 +433,82 @@ describe('AsyncQueue', () => {
             queue.close();
             queue.clear();
             expect(await rejection(queue.next())).toBeInstanceOf(QueueClosedError);
+        });
+    });
+
+
+    describe('maxSize', () => {
+
+        it('should be unlimited by default', () => {
+            const queue = new AsyncQueue<number>();
+            for (let i = 0; i < 10000; i++) {
+                queue.push(i);
+            }
+            expect(queue.size).toBe(10000);
+        });
+
+        it('should throw QueueFullError by default when the buffer is full', async () => {
+            const queue = new AsyncQueue<number>({maxSize: 2});
+            queue.push(1);
+            queue.push(2);
+            expect(() => queue.push(3)).toThrow(QueueFullError);
+            expect(queue.size).toBe(2);
+
+            expect(await queue.next()).toBe(1);
+            queue.push(4);
+            expect(await queue.next()).toBe(2);
+            expect(await queue.next()).toBe(4);
+        });
+
+        it('should discard the oldest item with overflow drop-oldest', async () => {
+            const queue = new AsyncQueue<number>({maxSize: 2, overflow: 'drop-oldest'});
+            queue.push(1);
+            queue.push(2);
+            queue.push(3);
+            expect(queue.size).toBe(2);
+            expect(await queue.next()).toBe(2);
+            expect(await queue.next()).toBe(3);
+        });
+
+        it('should discard the pushed item with overflow drop-newest', async () => {
+            const queue = new AsyncQueue<number>({maxSize: 2, overflow: 'drop-newest'});
+            queue.push(1);
+            queue.push(2);
+            queue.push(3);
+            expect(queue.size).toBe(2);
+            expect(await queue.next()).toBe(1);
+            expect(await queue.next()).toBe(2);
+        });
+
+        it('should not count items handed directly to waiting consumers', async () => {
+            const queue = new AsyncQueue<number>({maxSize: 1});
+            const first = queue.next();
+            const second = queue.next();
+            queue.push(1);
+            queue.push(2);
+            queue.push(3);
+            expect(() => queue.push(4)).toThrow(QueueFullError);
+            expect(await first).toBe(1);
+            expect(await second).toBe(2);
+            expect(await queue.next()).toBe(3);
+        });
+
+        it('should report a closed queue as closed, also when it is full', () => {
+            const queue = new AsyncQueue<number>({maxSize: 1});
+            queue.push(1);
+            queue.close();
+            expect(() => queue.push(2)).toThrow(QueueClosedError);
+        });
+
+        it('should reject an invalid maxSize', () => {
+            for (const maxSize of [0, -1, 1.5, NaN]) {
+                expect(() => new AsyncQueue<number>({maxSize}), `maxSize ${maxSize}`).toThrow(RangeError);
+            }
+            expect(() => new AsyncQueue<number>({maxSize: Infinity})).not.toThrow();
+        });
+
+        it('should reject an unknown overflow policy', () => {
+            expect(() => new AsyncQueue<number>({overflow: 'block' as 'throw'})).toThrow(RangeError);
         });
     });
 
