@@ -1,8 +1,7 @@
 {
+  "extends": "../tsconfig.json",
   "compilerOptions": {
-    "inlineSources": false,
-    "module": "commonjs",
-    "moduleResolution": "node",
-    "target": "ES2017"
+    "declaration": true,
+    "strict": true
   }
 }

@@ -3,12 +3,15 @@
 	"version": "0.1.2",
 	"description": "async iterable queue",
 	"type": "module",
-	"types": "./lib/queue/d.ts",
+	"types": "./lib/queue.d.ts",
 	"exports": {
-		".": "./lib/queue.js"
+		".": {
+			"types": "./lib/queue.d.ts",
+			"default": "./lib/queue.js"
+		}
 	},
 	"scripts": {
-		"clean": "del-cli 'lib/**/*.js' 'lib/**/*.js.map' 'lib/**/*.d.ts' 'test/**/*.js' 'test/**/*.js.map' 'test/**/*.d.ts'",
+		"clean": "del-cli 'lib/**/*.js' 'lib/**/*.d.ts'",
 		"compile": "tsc -p lib && tsc -p test",
 		"build": "yarn run clean && yarn run compile",
 		"test": "mocha"
