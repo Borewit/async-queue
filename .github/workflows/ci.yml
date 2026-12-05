@@ -60,6 +60,10 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      # Corepack is no longer distributed with Node.js since version 25
+      - name: Install Corepack
+        run: npm install --global --force corepack
+
       - name: Enable Corepack
         run: corepack enable
 
