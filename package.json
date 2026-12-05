@@ -14,6 +14,9 @@
 		"clean": "del-cli 'lib/**/*.js' 'lib/**/*.d.ts'",
 		"compile": "tsc -p lib && tsc -p test",
 		"build": "yarn run clean && yarn run compile",
+		"prepublishOnly": "yarn run build",
+		"lint:package": "publint --strict && attw --pack . --profile esm-only",
+		"test:smoke": "node test/smoke.mjs",
 		"test": "vitest run",
 		"test:build": "vitest run --mode build",
 		"test:coverage": "vitest run --coverage"
@@ -27,11 +30,19 @@
 		"url": "https://github.com/Borewit"
 	},
 	"license": "MIT",
-	"repository": "https://github.com/Borewit/async-queue",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Borewit/async-queue.git"
+	},
+	"engines": {
+		"node": ">=18"
+	},
 	"packageManager": "yarn@4.6.0",
 	"devDependencies": {
+		"@arethetypeswrong/cli": "^0.18.5",
 		"@vitest/coverage-v8": "^5.1.2",
 		"del-cli": "^8.0.1",
+		"publint": "^0.3.25",
 		"typescript": "^5.7.3",
 		"vite": "^8.4.1",
 		"vitest": "^5.1.2"
