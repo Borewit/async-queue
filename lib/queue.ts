@@ -25,10 +25,71 @@ interface Waiter<T> {
   reject(reason: unknown): void;
 }
 
+/**
+ * First-in-first-out list with constant time removal from the front.
+ * `Array.prototype.shift()` moves all remaining elements, which makes draining a large backlog quadratic.
+ */
+class Fifo<V> {
+
+  private items: Array<V | undefined> = [];
+  private head = 0; // Index of the first item, the slots before it have been consumed
+
+  public get length(): number {
+    return this.items.length - this.head;
+  }
+
+  public push(item: V): void {
+    this.items.push(item);
+  }
+
+  /**
+   * Remove and return the first item.
+   * Must not be called on an empty list.
+   */
+  public shift(): V {
+    const item = this.items[this.head] as V;
+    this.items[this.head++] = undefined; // Release the reference
+    if (this.head === this.items.length) {
+      this.clear();
+    } else if (this.head >= Fifo.compactThreshold && this.head * 2 >= this.items.length) {
+      // At least half of the array is consumed: drop that part, which keeps the cost amortized constant
+      this.items = this.items.slice(this.head);
+      this.head = 0;
+    }
+    return item;
+  }
+
+  /**
+   * Remove the given item, wherever it is in the list.
+   */
+  public remove(item: V): void {
+    const index = this.items.indexOf(item, this.head);
+    if (index !== -1) {
+      this.items.splice(index, 1);
+    }
+  }
+
+  /**
+   * Remove and return all items.
+   */
+  public drain(): V[] {
+    const items = this.items.slice(this.head) as V[];
+    this.clear();
+    return items;
+  }
+
+  public clear(): void {
+    this.items = [];
+    this.head = 0;
+  }
+
+  private static readonly compactThreshold = 1024;
+}
+
 export class AsyncQueue<T> implements AsyncIterable<T> {
 
-  private queue: T[] = []; // Holds items that have arrived
-  private waiters: Waiter<T>[] = []; // Holds pending consumers
+  private queue = new Fifo<T>(); // Holds items that have arrived
+  private waiters = new Fifo<Waiter<T>>(); // Holds pending consumers
   private state: 'open' | 'closed' | 'failed' = 'open';
   private error: unknown;
 
@@ -41,9 +102,8 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
     if (this.state !== 'open') {
       throw new QueueClosedError('Cannot push: queue is closed');
     }
-    const waiter = this.waiters.shift();
-    if (waiter) {
-      waiter.resolve({done: false, value: item});
+    if (this.waiters.length > 0) {
+      this.waiters.shift().resolve({done: false, value: item});
     } else {
       this.queue.push(item);
     }
@@ -71,7 +131,7 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
     if (this.state !== 'open') return;
     this.state = 'closed';
     // Consumers only wait while the buffer is empty, so there is nothing left for them.
-    for (const waiter of this.waiters.splice(0)) {
+    for (const waiter of this.waiters.drain()) {
       waiter.resolve({done: true, value: undefined});
     }
   }
@@ -85,8 +145,8 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
     if (this.state !== 'open') return;
     this.state = 'failed';
     this.error = error;
-    this.queue.length = 0;
-    for (const waiter of this.waiters.splice(0)) {
+    this.queue.clear();
+    for (const waiter of this.waiters.drain()) {
       waiter.reject(error);
     }
   }
@@ -111,7 +171,7 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
       return Promise.reject(signal.reason);
     }
     if (this.queue.length > 0) {
-      return Promise.resolve({done: false, value: this.queue.shift() as T});
+      return Promise.resolve({done: false, value: this.queue.shift()});
     }
     if (this.state === 'failed') {
       return Promise.reject(this.error);
@@ -133,10 +193,7 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
       };
       const onAbort = () => {
         // Withdraw this consumer, so the next pushed item is not delivered to nobody.
-        const index = this.waiters.indexOf(waiter);
-        if (index !== -1) {
-          this.waiters.splice(index, 1);
-        }
+        this.waiters.remove(waiter);
         reject(signal?.reason);
       };
       signal?.addEventListener('abort', onAbort, {once: true});
