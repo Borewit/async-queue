@@ -120,6 +120,30 @@ Allows the queue to be consumed with `for await (const item of queue)`.
 The loop ends when the queue is closed and drained, and throws when the queue has failed.
 Leaving the loop early (`break` or `return`) does not close the queue, the remaining items can still be consumed.
 
+```ts
+tryNext(): T | undefined
+```
+Takes the next item without waiting.
+Returns `undefined` if no item is buffered, also when the queue has been closed or failed.
+Check `size` first if `undefined` is a valid item in your queue.
+
+```ts
+clear(): void
+```
+Discards all buffered items.
+Waiting consumers keep waiting, and the queue stays open.
+
+```ts
+readonly size: number
+```
+The number of buffered items, which have been pushed but not yet consumed.
+
+```ts
+readonly pending: number
+```
+The number of consumers waiting for an item.
+At most one of `size` and `pending` is non-zero.
+
 Each item is delivered to exactly one consumer.
 
 ## When to Use This Queue
