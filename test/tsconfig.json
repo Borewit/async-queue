@@ -1,8 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "declaration": true,
+    "noEmit": true,
     "strict": true
   }
 }
-
