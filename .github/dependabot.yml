@@ -1,10 +1,11 @@
 version: 2
 updates:
 
+  # npm/Yarn dependencies
   - package-ecosystem: npm
     directory: "/"
     schedule:
-      interval: daily
+      interval: weekly
       time: "06:00"
     open-pull-requests-limit: 20
     versioning-strategy: increase
@@ -12,11 +13,18 @@ updates:
     labels:
       - dependencies
     groups:
-      remark:
-        dependency-type: "development"
-        patterns:
-          - "remark*"
       types:
         dependency-type: "development"
         patterns:
           - "@types/*"
+
+  # GitHub Actions
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      time: "06:00"
+    open-pull-requests-limit: 10
+    target-branch: master
+    labels:
+      - DevOps
