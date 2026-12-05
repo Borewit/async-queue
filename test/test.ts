@@ -1,6 +1,6 @@
 import {describe, it} from 'mocha';
 import {expect} from 'chai';
-import {AsyncQueue} from '../lib/queue.js';
+import {AsyncQueue, QueueClosedError} from '../lib/queue.js';
 
 describe('await-queue', () => {
 
@@ -94,6 +94,188 @@ describe('await-queue', () => {
         queue.push(500);
         await promise;
         expect(resolved).to.be.true;
+    });
+
+    async function rejection(promise: Promise<unknown>): Promise<unknown> {
+        try {
+            await promise;
+        } catch (error) {
+            return error;
+        }
+        throw new Error('Expected promise to reject');
+    }
+
+    describe('abort', () => {
+
+        it('should reject next() with the abort reason', async () => {
+            const queue = new AsyncQueue<number>();
+            const controller = new AbortController();
+            const promise = queue.next({signal: controller.signal});
+            const reason = new Error('gave up');
+            controller.abort(reason);
+            expect(await rejection(promise)).to.equal(reason);
+        });
+
+        it('should not lose an item to an aborted next()', async () => {
+            const queue = new AsyncQueue<number>();
+            const controller = new AbortController();
+            const abandoned = queue.next({signal: controller.signal});
+            controller.abort();
+            await rejection(abandoned);
+
+            queue.push(1);
+            expect(await queue.next()).to.equal(1);
+        });
+
+        it('should keep the order of the remaining consumers', async () => {
+            const queue = new AsyncQueue<string>();
+            const controller = new AbortController();
+            const first = queue.next();
+            const abandoned = queue.next({signal: controller.signal});
+            const third = queue.next();
+            controller.abort();
+            await rejection(abandoned);
+
+            queue.push('a');
+            queue.push('b');
+            expect(await first).to.equal('a');
+            expect(await third).to.equal('b');
+        });
+
+        it('should reject without consuming when the signal is already aborted', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            const reason = new Error('already aborted');
+            expect(await rejection(queue.next({signal: AbortSignal.abort(reason)}))).to.equal(reason);
+            expect(await queue.next()).to.equal(1);
+        });
+
+        it('should ignore an abort after the item was delivered', async () => {
+            const queue = new AsyncQueue<number>();
+            const controller = new AbortController();
+            const promise = queue.next({signal: controller.signal});
+            queue.push(1);
+            controller.abort();
+            expect(await promise).to.equal(1);
+
+            queue.push(2);
+            expect(await queue.next()).to.equal(2);
+        });
+    });
+
+    describe('close()', () => {
+
+        it('should reject pending next() with QueueClosedError', async () => {
+            const queue = new AsyncQueue<number>();
+            const promise = queue.next();
+            queue.close();
+            expect(await rejection(promise)).to.be.instanceOf(QueueClosedError);
+        });
+
+        it('should deliver buffered items before reporting closed', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.push(2);
+            queue.close();
+            expect(await queue.next()).to.equal(1);
+            expect(await queue.next()).to.equal(2);
+            expect(await rejection(queue.next())).to.be.instanceOf(QueueClosedError);
+        });
+
+        it('should throw on push() after close()', () => {
+            const queue = new AsyncQueue<number>();
+            queue.close();
+            expect(() => queue.push(1)).to.throw(QueueClosedError);
+        });
+
+        it('should be idempotent', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.close();
+            queue.close();
+            queue.fail(new Error('too late'));
+            expect(await rejection(queue.next())).to.be.instanceOf(QueueClosedError);
+        });
+    });
+
+    describe('fail()', () => {
+
+        it('should reject pending and future next() with the error', async () => {
+            const queue = new AsyncQueue<number>();
+            const pending = queue.next();
+            const error = new Error('source broke');
+            queue.fail(error);
+            expect(await rejection(pending)).to.equal(error);
+            expect(await rejection(queue.next())).to.equal(error);
+        });
+
+        it('should discard buffered items', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            const error = new Error('source broke');
+            queue.fail(error);
+            expect(await rejection(queue.next())).to.equal(error);
+        });
+
+        it('should throw on push() after fail()', () => {
+            const queue = new AsyncQueue<number>();
+            queue.fail(new Error('source broke'));
+            expect(() => queue.push(1)).to.throw(QueueClosedError);
+        });
+    });
+
+    describe('async iteration', () => {
+
+        it('should iterate items until the queue is closed', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            setTimeout(() => {
+                queue.push(2);
+                queue.close();
+            }, 5);
+
+            const items: number[] = [];
+            for await (const item of queue) {
+                items.push(item);
+            }
+            expect(items).to.deep.equal([1, 2]);
+        });
+
+        it('should throw from the loop when the queue fails', async () => {
+            const queue = new AsyncQueue<number>();
+            const error = new Error('source broke');
+            setTimeout(() => queue.fail(error), 5);
+
+            const loop = (async () => {
+                for await (const _item of queue) {
+                    // no items expected
+                }
+            })();
+            expect(await rejection(loop)).to.equal(error);
+        });
+
+        it('should not close the queue when leaving the loop early', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.push(2);
+            for await (const item of queue) {
+                expect(item).to.equal(1);
+                break;
+            }
+            expect(await queue.next()).to.equal(2);
+        });
+
+        it('should yield undefined items without ending the iteration', async () => {
+            const queue = new AsyncQueue<number | undefined>();
+            queue.push(undefined);
+            queue.push(1);
+            queue.close();
+
+            const items: Array<number | undefined> = [];
+            for await (const item of queue) {
+                items.push(item);
+            }
+            expect(items).to.deep.equal([undefined, 1]);
+        });
     });
 
 });
