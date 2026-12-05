@@ -71,6 +71,21 @@ try {
 ## API
 
 ```ts
+new AsyncQueue<T>(options?: { maxSize?: number, overflow?: 'throw' | 'drop-oldest' | 'drop-newest' })
+```
+Creates a queue.
+Throws a `RangeError` if `maxSize` is neither a positive integer nor `Infinity`, or if `overflow` is not one of the policies below.
+- Parameters
+  - `options.maxSize` - Maximum number of buffered items: a positive integer, or `Infinity` for no limit. Default: `Infinity`.
+  - `options.overflow` - What `push()` does when the buffer is full. Default: `'throw'`.
+    - `'throw'`: throw a `QueueFullError`, the item is not added.
+    - `'drop-oldest'`: discard the oldest buffered item to make room for the new one.
+    - `'drop-newest'`: discard the item being pushed.
+
+By default the buffer is unlimited: if items are pushed faster than they are consumed, memory use keeps growing.
+Items handed directly to a waiting consumer are not buffered, and do not count towards `maxSize`.
+
+```ts
 push(item: T): void
 ```
 Adds an item to the queue.
@@ -81,6 +96,7 @@ Adds an item to the queue.
 If there are pending consumers waiting for an item (via `next()` or `for await`),
 the first one receives the new item immediately.
 Throws a `QueueClosedError` if the queue has been closed or failed.
+If the buffer is full, the `overflow` policy of the queue applies.
 
 ```ts
 next(options?: { signal?: AbortSignal }): Promise<T>

@@ -20,6 +20,43 @@ export class QueueClosedError extends Error {
   }
 }
 
+/**
+ * Thrown by {@link AsyncQueue.push} when the buffer is full and the overflow policy is `'throw'`.
+ */
+export class QueueFullError extends Error {
+  constructor(message = 'Queue is full') {
+    super(message);
+    this.name = 'QueueFullError';
+  }
+}
+
+/**
+ * What {@link AsyncQueue.push} does when the buffer holds {@link AsyncQueueOptions.maxSize} items:
+ * - `'throw'`: throw a {@link QueueFullError}, the item is not added.
+ * - `'drop-oldest'`: discard the oldest buffered item to make room for the new one.
+ * - `'drop-newest'`: discard the item being pushed.
+ */
+export type OverflowPolicy = 'throw' | 'drop-oldest' | 'drop-newest';
+
+/**
+ * Options for the {@link AsyncQueue} constructor.
+ */
+export interface AsyncQueueOptions {
+  /**
+   * Maximum number of buffered items: a positive integer, or `Infinity` for no limit.
+   * Items handed directly to a waiting consumer are not buffered and do not count.
+   * Default: `Infinity`, unlimited.
+   */
+  maxSize?: number;
+  /**
+   * What `push()` does when the buffer is full.
+   * Default: `'throw'`.
+   */
+  overflow?: OverflowPolicy;
+}
+
+const overflowPolicies: readonly string[] = ['throw', 'drop-oldest', 'drop-newest'];
+
 interface Waiter<T> {
   resolve(result: IteratorResult<T, undefined>): void;
   reject(reason: unknown): void;
@@ -92,6 +129,23 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
   private waiters = new Fifo<Waiter<T>>(); // Holds pending consumers
   private state: 'open' | 'closed' | 'failed' = 'open';
   private error: unknown;
+  private readonly maxSize: number;
+  private readonly overflow: OverflowPolicy;
+
+  /**
+   * @throws RangeError if `options.maxSize` is neither a positive integer nor `Infinity`, or `options.overflow` is not a known policy.
+   */
+  constructor(options: AsyncQueueOptions = {}) {
+    const {maxSize = Infinity, overflow = 'throw'} = options;
+    if (maxSize !== Infinity && !(Number.isInteger(maxSize) && maxSize >= 1)) {
+      throw new RangeError(`maxSize must be a positive integer or Infinity, got ${maxSize}`);
+    }
+    if (!overflowPolicies.includes(overflow)) {
+      throw new RangeError(`Unknown overflow policy: ${overflow}`);
+    }
+    this.maxSize = maxSize;
+    this.overflow = overflow;
+  }
 
   /**
    * Number of buffered items, which have been pushed but not yet consumed.
@@ -110,7 +164,9 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
   /**
    * Add an item to the queue.
    * If a consumer is waiting, it receives the item immediately.
+   * If the buffer is full, the overflow policy of the queue applies.
    * @throws QueueClosedError if the queue has been closed or failed.
+   * @throws QueueFullError if the buffer is full and the overflow policy is `'throw'`.
    */
   public push(item: T): void {
     if (this.state !== 'open') {
@@ -118,9 +174,20 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
     }
     if (this.waiters.length > 0) {
       this.waiters.shift().resolve({done: false, value: item});
-    } else {
-      this.queue.push(item);
+      return;
     }
+    if (this.queue.length >= this.maxSize) {
+      switch (this.overflow) {
+        case 'drop-newest':
+          return;
+        case 'drop-oldest':
+          this.queue.shift();
+          break;
+        default:
+          throw new QueueFullError(`Cannot push: queue is full (${this.maxSize} items)`);
+      }
+    }
+    this.queue.push(item);
   }
 
   /**
