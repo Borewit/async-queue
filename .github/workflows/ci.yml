@@ -33,6 +33,9 @@ jobs:
       - name: Test the sources with coverage
         run: yarn run test:coverage
 
+      - name: Check the package (exports, types and metadata)
+        run: yarn run lint:package
+
       - name: Upload build
         uses: actions/upload-artifact@v7
         with:
@@ -85,6 +88,39 @@ jobs:
 
       - name: Test the build with Node.js ${{ matrix.node-version }}
         run: yarn run test:build
+
+  smoke-node:
+    name: Smoke test, Node.js
+
+    runs-on: ubuntu-latest
+
+    needs: build
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Supported Node.js versions which the test runner does not support
+        node-version: [18.x, 20.x]
+
+    steps:
+
+      - name: 'Checkout the repository'
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Download build
+        uses: actions/download-artifact@v8
+        with:
+          name: build
+          path: lib
+
+      # Runs the compiled package without Yarn or any development dependency
+      - name: Smoke test with Node.js ${{ matrix.node-version }}
+        run: node test/smoke.mjs
 
   test-bun:
     name: Bun
