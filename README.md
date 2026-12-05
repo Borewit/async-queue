@@ -11,6 +11,8 @@
 - **Generic & Type-Safe:** Write once and use with any type (e.g., string, number, object).
 - **FIFO Order:** Processes items in the order they were received.
 - **Promise-Based:** Retrieve items asynchronously using promises.
+- **Async Iterable:** Consume items with `for await`, until the queue is closed.
+- **Cancellable:** Stop waiting for an item with an `AbortSignal`.
 - **Event Integration:** Perfect for handling asynchronous events like user actions, network messages, or other event-driven data.
 
 ## Installation
@@ -22,7 +24,8 @@ npm install @borewit/async-queue
 ```
 
 ## Usage
-Below is an example of how to add and read string messages to/from the queue. This example simulates asynchronous events (using setTimeout) that push string messages into the queue:
+Below is an example of how to add and read string messages to/from the queue.
+This example simulates asynchronous events (using `setTimeout`) that push string messages into the queue:
 
 ```ts
 import { AsyncQueue } from '@borewit/async-queue';
@@ -35,23 +38,35 @@ function simulateIncomingMessages() {
   setTimeout(() => queue.push("Hello"), 1000);
   setTimeout(() => queue.push("World"), 2000);
   setTimeout(() => queue.push("From AsyncQueue!"), 3000);
+  setTimeout(() => queue.close(), 4000);
 }
 
 simulateIncomingMessages();
 
 // Process messages asynchronously, one at a time
 async function processMessages() {
-  while (true) {
-    const message = await queue.next();
+  for await (const message of queue) {
     console.log("Received message:", message);
     // Add additional processing logic here...
   }
+  console.log("Queue closed");
 }
 
 processMessages();
 ```
-In this example, the queue is used to collect string messages that are simulated to arrive at different times. The asynchronous loop in processMessages waits for each message, ensuring they are handled in FIFO order.
+In this example, the queue is used to collect string messages that are simulated to arrive at different times.
+The `for await` loop in `processMessages` waits for each message, ensuring they are handled in FIFO order, and ends when the queue is closed.
 
+Individual items can also be read with `next()`, optionally with an `AbortSignal` to stop waiting:
+
+```ts
+try {
+  const message = await queue.next({ signal: AbortSignal.timeout(5000) });
+  console.log("Received message:", message);
+} catch (error) {
+  // Timed out, or the queue was closed or failed
+}
+```
 
 ## API
 
@@ -63,18 +78,49 @@ Adds an item to the queue.
 - Parameters
   -  `item: T` - The item to add.
 
-If there are pending consumers waiting for an item (via `next(`)),
-the promise is immediately resolved with the new item.
+If there are pending consumers waiting for an item (via `next()` or `for await`),
+the first one receives the new item immediately.
+Throws a `QueueClosedError` if the queue has been closed or failed.
 
 ```ts
-next(): Promise<T>
+next(options?: { signal?: AbortSignal }): Promise<T>
 ```
 Returns a promise that resolves with the next item in the queue.
+- Parameters
+  - `options.signal` - Optional `AbortSignal` to stop waiting.
 - Returns:
   - `Promise<T>` - A promise that resolves to the next item.
 
 If the queue already contains an item, the promise resolves immediately;
 otherwise, it waits until an item is pushed.
+The promise rejects:
+- with the abort reason, when `options.signal` is aborted; no item is consumed in that case.
+- with a `QueueClosedError`, when the queue is closed and all buffered items have been consumed.
+- with the error passed to `fail()`, when the queue has failed.
+
+```ts
+close(): void
+```
+Ends the queue gracefully.
+Items which are already buffered can still be consumed;
+after that, `for await` loops end and `next()` rejects with a `QueueClosedError`.
+
+```ts
+fail(error: unknown): void
+```
+Ends the queue with an error.
+Buffered items are discarded, and pending and future consumers reject with the given error.
+
+Calling `close()` or `fail()` on a queue which has already ended has no effect.
+
+```ts
+[Symbol.asyncIterator](): AsyncIterableIterator<T>
+```
+Allows the queue to be consumed with `for await (const item of queue)`.
+The loop ends when the queue is closed and drained, and throws when the queue has failed.
+Leaving the loop early (`break` or `return`) does not close the queue, the remaining items can still be consumed.
+
+Each item is delivered to exactly one consumer.
 
 ## When to Use This Queue
 
