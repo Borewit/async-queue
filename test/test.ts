@@ -278,4 +278,47 @@ describe('await-queue', () => {
         });
     });
 
+
+    describe('large backlog', () => {
+
+        it('should keep FIFO order while interleaving push() and next()', async () => {
+            const queue = new AsyncQueue<number>();
+            let pushed = 0;
+            let expected = 0;
+            for (let round = 0; round < 50; round++) {
+                for (let i = 0; i < 1000; i++) {
+                    queue.push(pushed++);
+                }
+                for (let i = 0; i < 700; i++) {
+                    expect(await queue.next()).to.equal(expected++);
+                }
+            }
+            queue.close();
+            for await (const item of queue) {
+                expect(item).to.equal(expected++);
+            }
+            expect(expected).to.equal(pushed);
+        });
+
+        it('should serve many waiting consumers in order, with some of them aborted', async () => {
+            const queue = new AsyncQueue<number>();
+            const controller = new AbortController();
+            const kept: Promise<number>[] = [];
+            const abandoned: Promise<unknown>[] = [];
+            for (let i = 0; i < 3000; i++) {
+                if (i % 3 === 1) {
+                    abandoned.push(rejection(queue.next({signal: controller.signal})));
+                } else {
+                    kept.push(queue.next());
+                }
+            }
+            controller.abort();
+            await Promise.all(abandoned);
+            for (let i = 0; i < kept.length; i++) {
+                queue.push(i);
+            }
+            expect(await Promise.all(kept)).to.deep.equal(kept.map((_, index) => index));
+        });
+    });
+
 });
