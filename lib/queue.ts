@@ -94,6 +94,20 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
   private error: unknown;
 
   /**
+   * Number of buffered items, which have been pushed but not yet consumed.
+   */
+  public get size(): number {
+    return this.queue.length;
+  }
+
+  /**
+   * Number of consumers waiting for an item.
+   */
+  public get pending(): number {
+    return this.waiters.length;
+  }
+
+  /**
    * Add an item to the queue.
    * If a consumer is waiting, it receives the item immediately.
    * @throws QueueClosedError if the queue has been closed or failed.
@@ -120,6 +134,23 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
       throw new QueueClosedError();
     }
     return result.value;
+  }
+
+  /**
+   * Take the next item without waiting.
+   * Returns `undefined` if no item is buffered; check {@link size} first if `undefined` is a valid item.
+   * Does not throw when the queue has been closed or failed.
+   */
+  public tryNext(): T | undefined {
+    return this.queue.length > 0 ? this.queue.shift() : undefined;
+  }
+
+  /**
+   * Discard all buffered items.
+   * Waiting consumers keep waiting, and the queue stays open.
+   */
+  public clear(): void {
+    this.queue.clear();
   }
 
   /**

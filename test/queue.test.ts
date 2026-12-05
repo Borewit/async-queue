@@ -320,4 +320,120 @@ describe('AsyncQueue', () => {
         });
     });
 
+
+    describe('size and pending', () => {
+
+        it('should count buffered items', async () => {
+            const queue = new AsyncQueue<number>();
+            expect(queue.size).toBe(0);
+            queue.push(1);
+            queue.push(2);
+            expect(queue.size).toBe(2);
+            await queue.next();
+            expect(queue.size).toBe(1);
+            expect(queue.pending).toBe(0);
+        });
+
+        it('should count waiting consumers', async () => {
+            const queue = new AsyncQueue<number>();
+            const controller = new AbortController();
+            const first = queue.next();
+            const abandoned = queue.next({signal: controller.signal});
+            expect(queue.pending).toBe(2);
+            expect(queue.size).toBe(0);
+
+            controller.abort();
+            await rejection(abandoned);
+            expect(queue.pending).toBe(1);
+
+            queue.push(1);
+            expect(queue.pending).toBe(0);
+            expect(queue.size).toBe(0);
+            expect(await first).toBe(1);
+        });
+
+        it('should keep counting buffered items after close()', () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.close();
+            expect(queue.size).toBe(1);
+        });
+
+        it('should report no items and no consumers after fail()', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.fail(new Error('source broke'));
+            expect(queue.size).toBe(0);
+
+            const other = new AsyncQueue<number>();
+            const pending = other.next();
+            other.fail(new Error('source broke'));
+            expect(other.pending).toBe(0);
+            await rejection(pending);
+        });
+    });
+
+    describe('tryNext()', () => {
+
+        it('should return buffered items in FIFO order', () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.push(2);
+            expect(queue.tryNext()).toBe(1);
+            expect(queue.tryNext()).toBe(2);
+        });
+
+        it('should return undefined when no item is buffered', () => {
+            const queue = new AsyncQueue<number>();
+            expect(queue.tryNext()).toBeUndefined();
+            expect(queue.pending).toBe(0);
+        });
+
+        it('should drain a closed queue, and not throw once it is empty', () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.close();
+            expect(queue.tryNext()).toBe(1);
+            expect(queue.tryNext()).toBeUndefined();
+        });
+
+        it('should return undefined on a failed queue', () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.fail(new Error('source broke'));
+            expect(queue.tryNext()).toBeUndefined();
+        });
+    });
+
+    describe('clear()', () => {
+
+        it('should discard buffered items and keep the queue usable', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.push(2);
+            queue.clear();
+            expect(queue.size).toBe(0);
+
+            queue.push(3);
+            expect(await queue.next()).toBe(3);
+        });
+
+        it('should leave waiting consumers in place', async () => {
+            const queue = new AsyncQueue<number>();
+            const promise = queue.next();
+            queue.clear();
+            expect(queue.pending).toBe(1);
+            queue.push(1);
+            expect(await promise).toBe(1);
+        });
+
+        it('should end a closed queue without delivering the discarded items', async () => {
+            const queue = new AsyncQueue<number>();
+            queue.push(1);
+            queue.close();
+            queue.clear();
+            expect(await rejection(queue.next())).toBeInstanceOf(QueueClosedError);
+        });
+    });
+
 });
