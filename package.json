@@ -1,6 +1,6 @@
 {
   "name": "@borewit/async-queue",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "description": "async iterable queue",
   "type": "module",
   "sideEffects": false,
