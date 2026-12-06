@@ -1,10 +1,13 @@
-[![Node.js CI](https://github.com/Borewit/await-queue/actions/workflows/ci.yml/badge.svg)](https://github.com/Borewit/await-queue/actions/workflows/ci.yml)
+[![Node.js CI](https://github.com/Borewit/async-queue/actions/workflows/ci.yml/badge.svg)](https://github.com/Borewit/async-queue/actions/workflows/ci.yml)
 [![NPM version](https://badge.fury.io/js/@borewit%2Fasync-queue.svg)](https://npmjs.org/package/@borewit/async-queue)
-[![npm downloads](http://img.shields.io/npm/dm/@borewit/async-queue.svg)](https://npmcharts.com/compare/@borewit/async-queue?start=356)
+[![npm downloads](https://img.shields.io/npm/dm/@borewit/async-queue.svg)](https://npmcharts.com/compare/@borewit/async-queue?start=356)
 
 # @borewit/async-queue
 
-`await-queue` is a lightweight, generic, and type-safe asynchronous queue implemented in TypeScript. It allows you to enqueue items and retrieve them one at a time using promises, making it ideal for processing events, messages, or tasks in a first-in-first-out (FIFO) order. This is especially handy when reading asynchronous items received via events.
+`@borewit/async-queue` is a lightweight, generic, and type-safe asynchronous queue implemented in TypeScript.
+It allows you to enqueue items and retrieve them one at a time using promises, making it ideal for processing events or messages in a first-in-first-out (FIFO) order.
+This is especially handy when reading asynchronous items received via events.
+It has no dependencies.
 
 ## Features
 
@@ -168,11 +171,28 @@ Each item is delivered to exactly one consumer.
 
 ## When to Use This Queue
 
-This queue is particularly useful when you need to process asynchronous events in a controlled, sequential manner. Instead of handling events directly as they arrive, you can push them into the queue and then process them one by one. This approach is beneficial in scenarios such as:
+This queue is particularly useful when you need to process asynchronous events in a controlled, sequential manner.
+Instead of handling events directly as they arrive, you can push them into the queue and then process them one by one.
+This approach is beneficial in scenarios such as:
 
 - Handling user input events.
 - Processing network messages.
-- Managing asynchronous tasks or jobs in order.
+- Handing items from a callback-based producer to an `async` consumer.
+
+## Alternatives
+
+This is a small utility, and it is not the right tool for every job.
+Consider one of these instead:
+
+- **Iterating over the events of a Node.js `EventEmitter`:** [`events.on()`](https://nodejs.org/api/events.html#eventsonemitter-eventname-options), which is built into Node.js.
+- **Backpressure, where a slow consumer slows down the producer:** [`ReadableStream`](https://developer.mozilla.org/docs/Web/API/ReadableStream), or [`@repeaterjs/repeater`](https://www.npmjs.com/package/@repeaterjs/repeater).
+- **Setting up and tearing down the event source together with the iteration:** [`@repeaterjs/repeater`](https://www.npmjs.com/package/@repeaterjs/repeater).
+- **A pushable source for the `it-*` family of iterable utilities:** [`it-pushable`](https://www.npmjs.com/package/it-pushable).
+- **Running jobs with a concurrency limit or priorities:** a job queue, such as [`p-queue`](https://www.npmjs.com/package/p-queue).
+
+`push()` is synchronous and never waits for the consumer.
+A full buffer is handled by the `overflow` policy, which rejects or drops items; it does not slow down the producer.
+This queue does not run tasks either: it only hands items from producers to consumers.
 
 ## License
 
