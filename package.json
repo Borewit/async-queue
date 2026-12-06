@@ -3,6 +3,7 @@
   "version": "0.1.2",
   "description": "async iterable queue",
   "type": "module",
+  "sideEffects": false,
   "types": "./lib/queue.d.ts",
   "exports": {
     ".": {
@@ -60,7 +61,7 @@
     "asynchronous",
     "TypeScript",
     "event-queue",
-    "task-queue",
-    "message-queue"
+    "async-iterator",
+    "abort-signal"
   ]
 }
