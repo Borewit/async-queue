@@ -67,7 +67,6 @@ interface Waiter<T> {
  * `Array.prototype.shift()` moves all remaining elements, which makes draining a large backlog quadratic.
  */
 class Fifo<V> {
-
   private items: Array<V | undefined> = [];
   private head = 0; // Index of the first item, the slots before it have been consumed
 
@@ -124,7 +123,6 @@ class Fifo<V> {
 }
 
 export class AsyncQueue<T> implements AsyncIterable<T> {
-
   private queue = new Fifo<T>(); // Holds items that have arrived
   private waiters = new Fifo<Waiter<T>>(); // Holds pending consumers
   private state: 'open' | 'closed' | 'failed' = 'open';
@@ -136,8 +134,8 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
    * @throws RangeError if `options.maxSize` is neither a positive integer nor `Infinity`, or `options.overflow` is not a known policy.
    */
   constructor(options: AsyncQueueOptions = {}) {
-    const {maxSize = Infinity, overflow = 'throw'} = options;
-    if (maxSize !== Infinity && !(Number.isInteger(maxSize) && maxSize >= 1)) {
+    const { maxSize = Number.POSITIVE_INFINITY, overflow = 'throw' } = options;
+    if (maxSize !== Number.POSITIVE_INFINITY && !(Number.isInteger(maxSize) && maxSize >= 1)) {
       throw new RangeError(`maxSize must be a positive integer or Infinity, got ${maxSize}`);
     }
     if (!overflowPolicies.includes(overflow)) {
@@ -173,7 +171,7 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
       throw new QueueClosedError('Cannot push: queue is closed');
     }
     if (this.waiters.length > 0) {
-      this.waiters.shift().resolve({done: false, value: item});
+      this.waiters.shift().resolve({ done: false, value: item });
       return;
     }
     if (this.queue.length >= this.maxSize) {
@@ -226,11 +224,13 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
    * Has no effect if the queue has already been closed or failed.
    */
   public close(): void {
-    if (this.state !== 'open') return;
+    if (this.state !== 'open') {
+      return;
+    }
     this.state = 'closed';
     // Consumers only wait while the buffer is empty, so there is nothing left for them.
     for (const waiter of this.waiters.drain()) {
-      waiter.resolve({done: true, value: undefined});
+      waiter.resolve({ done: true, value: undefined });
     }
   }
 
@@ -240,7 +240,9 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
    * Has no effect if the queue has already been closed or failed.
    */
   public fail(error: unknown): void {
-    if (this.state !== 'open') return;
+    if (this.state !== 'open') {
+      return;
+    }
     this.state = 'failed';
     this.error = error;
     this.queue.clear();
@@ -257,7 +259,7 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
   public [Symbol.asyncIterator](): AsyncIterableIterator<T> {
     return {
       next: () => this.pull(),
-      return: async () => ({done: true, value: undefined}),
+      return: async () => ({ done: true, value: undefined }),
       [Symbol.asyncIterator]() {
         return this;
       }
@@ -269,13 +271,13 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
       return Promise.reject(signal.reason);
     }
     if (this.queue.length > 0) {
-      return Promise.resolve({done: false, value: this.queue.shift()});
+      return Promise.resolve({ done: false, value: this.queue.shift() });
     }
     if (this.state === 'failed') {
       return Promise.reject(this.error);
     }
     if (this.state === 'closed') {
-      return Promise.resolve({done: true, value: undefined});
+      return Promise.resolve({ done: true, value: undefined });
     }
 
     return new Promise((resolve, reject) => {
@@ -294,7 +296,7 @@ export class AsyncQueue<T> implements AsyncIterable<T> {
         this.waiters.remove(waiter);
         reject(signal?.reason);
       };
-      signal?.addEventListener('abort', onAbort, {once: true});
+      signal?.addEventListener('abort', onAbort, { once: true });
       this.waiters.push(waiter);
     });
   }
