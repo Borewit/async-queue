@@ -2,9 +2,6 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
-    "strict": true,
-    "paths": {
-      "@borewit/async-queue": ["./lib/queue.ts"]
-    }
+    "strict": true
   }
 }
