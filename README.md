@@ -24,6 +24,7 @@ npm install @borewit/async-queue
 ```
 
 ## Usage
+
 Below is an example of how to add and read string messages to/from the queue.
 This example simulates asynchronous events (using `setTimeout`) that push string messages into the queue:
 
@@ -35,9 +36,9 @@ const queue = new AsyncQueue<string>();
 
 // Example: Simulate incoming messages via asynchronous events
 function simulateIncomingMessages() {
-  setTimeout(() => queue.push("Hello"), 1000);
-  setTimeout(() => queue.push("World"), 2000);
-  setTimeout(() => queue.push("From AsyncQueue!"), 3000);
+  setTimeout(() => queue.push('Hello'), 1000);
+  setTimeout(() => queue.push('World'), 2000);
+  setTimeout(() => queue.push('From AsyncQueue!'), 3000);
   setTimeout(() => queue.close(), 4000);
 }
 
@@ -46,10 +47,10 @@ simulateIncomingMessages();
 // Process messages asynchronously, one at a time
 async function processMessages() {
   for await (const message of queue) {
-    console.log("Received message:", message);
+    console.log('Received message:', message);
     // Add additional processing logic here...
   }
-  console.log("Queue closed");
+  console.log('Queue closed');
 }
 
 processMessages();
@@ -62,7 +63,7 @@ Individual items can also be read with `next()`, optionally with an `AbortSignal
 ```ts
 try {
   const message = await queue.next({ signal: AbortSignal.timeout(5000) });
-  console.log("Received message:", message);
+  console.log('Received message:', message);
 } catch (error) {
   // Timed out, or the queue was closed or failed
 }
@@ -75,6 +76,7 @@ new AsyncQueue<T>(options?: { maxSize?: number, overflow?: 'throw' | 'drop-oldes
 ```
 Creates a queue.
 Throws a `RangeError` if `maxSize` is neither a positive integer nor `Infinity`, or if `overflow` is not one of the policies below.
+
 - Parameters
   - `options.maxSize` - Maximum number of buffered items: a positive integer, or `Infinity` for no limit. Default: `Infinity`.
   - `options.overflow` - What `push()` does when the buffer is full. Default: `'throw'`.
@@ -102,6 +104,7 @@ If the buffer is full, the `overflow` policy of the queue applies.
 next(options?: { signal?: AbortSignal }): Promise<T>
 ```
 Returns a promise that resolves with the next item in the queue.
+
 - Parameters
   - `options.signal` - Optional `AbortSignal` to stop waiting.
 - Returns:
@@ -110,6 +113,7 @@ Returns a promise that resolves with the next item in the queue.
 If the queue already contains an item, the promise resolves immediately;
 otherwise, it waits until an item is pushed.
 The promise rejects:
+
 - with the abort reason, when `options.signal` is aborted; no item is consumed in that case.
 - with a `QueueClosedError`, when the queue is closed and all buffered items have been consumed.
 - with the error passed to `fail()`, when the queue has failed.
@@ -166,9 +170,9 @@ Each item is delivered to exactly one consumer.
 
 This queue is particularly useful when you need to process asynchronous events in a controlled, sequential manner. Instead of handling events directly as they arrive, you can push them into the queue and then process them one by one. This approach is beneficial in scenarios such as:
 
-* Handling user input events.
-* Processing network messages.
-* Managing asynchronous tasks or jobs in order.
+- Handling user input events.
+- Processing network messages.
+- Managing asynchronous tasks or jobs in order.
 
 ## License
 

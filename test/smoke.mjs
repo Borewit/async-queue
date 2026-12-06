@@ -1,7 +1,7 @@
 // Smoke test of the compiled package, without any development dependency.
 // It runs on the Node.js versions which the test runner itself no longer supports.
 import assert from 'node:assert/strict';
-import {AsyncQueue, QueueClosedError} from '@borewit/async-queue';
+import { AsyncQueue, QueueClosedError } from '@borewit/async-queue';
 
 const queue = new AsyncQueue();
 
@@ -13,7 +13,7 @@ queue.push('handed over');
 assert.equal(await waiting, 'handed over');
 
 const controller = new AbortController();
-const abandoned = queue.next({signal: controller.signal});
+const abandoned = queue.next({ signal: controller.signal });
 const reason = new Error('gave up');
 controller.abort(reason);
 await assert.rejects(abandoned, error => error === reason);

@@ -1,20 +1,17 @@
 name: Node.js CI
 on:
   pull_request:
-    branches: [ "master" ]
+    branches: ["master"]
   push:
 
 permissions:
   contents: read
 
 jobs:
-
   build:
-
     runs-on: ubuntu-latest
 
     steps:
-
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
@@ -26,6 +23,9 @@ jobs:
 
       - name: Install dependencies
         run: yarn install --immutable
+
+      - name: Check code and Markdown (formatting, imports, and lint)
+        run: yarn run lint
 
       - name: Build
         run: yarn run build
@@ -61,8 +61,7 @@ jobs:
         node-version: [22.x, 24.x, 26.x]
 
     steps:
-
-      - name: 'Checkout the repository'
+      - name: "Checkout the repository"
         uses: actions/checkout@v7
 
       - name: Setup Node.js ${{ matrix.node-version }}
@@ -103,8 +102,7 @@ jobs:
         node-version: [18.x, 20.x]
 
     steps:
-
-      - name: 'Checkout the repository'
+      - name: "Checkout the repository"
         uses: actions/checkout@v7
 
       - name: Setup Node.js ${{ matrix.node-version }}
@@ -135,11 +133,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bun-version: [ "1.2.x", "1.3.x", "1.4.x" ]
+        bun-version: ["1.2.x", "1.3.x", "1.4.x"]
 
     steps:
-
-      - name: 'Checkout the repository'
+      - name: "Checkout the repository"
         uses: actions/checkout@v7
 
       # Yarn runs on Node.js, also when the tests run on Bun

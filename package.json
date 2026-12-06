@@ -1,63 +1,66 @@
 {
-	"name": "@borewit/async-queue",
-	"version": "0.1.2",
-	"description": "async iterable queue",
-	"type": "module",
-	"types": "./lib/queue.d.ts",
-	"exports": {
-		".": {
-			"types": "./lib/queue.d.ts",
-			"default": "./lib/queue.js"
-		}
-	},
-	"scripts": {
-		"clean": "del-cli 'lib/**/*.js' 'lib/**/*.d.ts'",
-		"compile": "tsc -p lib && tsc -p test",
-		"build": "yarn run clean && yarn run compile",
-		"prepublishOnly": "yarn run build",
-		"lint:package": "publint --strict && attw --pack . --profile esm-only",
-		"test:smoke": "node test/smoke.mjs",
-		"test": "vitest run",
-		"test:build": "vitest run --mode build",
-		"test:coverage": "vitest run --coverage"
-	},
-	"files": [
-		"lib/**/*.js",
-		"lib/**/*.d.ts"
-	],
-	"author": {
-		"name": "Borewit",
-		"url": "https://github.com/Borewit"
-	},
-	"license": "MIT",
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/Borewit/async-queue.git"
-	},
-	"engines": {
-		"node": ">=18"
-	},
-	"packageManager": "yarn@4.6.0",
-	"devDependencies": {
-		"@arethetypeswrong/cli": "^0.18.5",
-		"@vitest/coverage-v8": "^5.1.2",
-		"del-cli": "^8.0.1",
-		"publint": "^0.3.25",
-		"typescript": "^5.7.3",
-		"vite": "^8.4.1",
-		"vitest": "^5.1.2"
-	},
-	"keywords": [
-		"async",
-		"queue",
-		"await",
-		"iterable",
-		"FIFO",
-		"event-driven",
-		"asynchronous",
-		"TypeScript",
-		"event-queue",
-		"task-queue",
-		"message-queue"
-	]
+  "name": "@borewit/async-queue",
+  "version": "0.1.2",
+  "description": "async iterable queue",
+  "type": "module",
+  "types": "./lib/queue.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/queue.d.ts",
+      "default": "./lib/queue.js"
+    }
+  },
+  "scripts": {
+    "clean": "del-cli 'lib/**/*.js' 'lib/**/*.d.ts'",
+    "compile": "tsc -p lib && tsc -p test",
+    "build": "yarn run clean && yarn run compile",
+    "prepublishOnly": "yarn run build",
+    "lint": "biome check",
+    "fix": "biome check --write",
+    "lint:package": "publint --strict && attw --pack . --profile esm-only",
+    "test:smoke": "node test/smoke.mjs",
+    "test": "vitest run",
+    "test:build": "vitest run --mode build",
+    "test:coverage": "vitest run --coverage"
+  },
+  "files": [
+    "lib/**/*.js",
+    "lib/**/*.d.ts"
+  ],
+  "author": {
+    "name": "Borewit",
+    "url": "https://github.com/Borewit"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Borewit/async-queue.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "packageManager": "yarn@4.6.0",
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "2.6.10",
+    "@vitest/coverage-v8": "^5.1.2",
+    "del-cli": "^8.0.1",
+    "publint": "^0.3.25",
+    "typescript": "^5.7.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "keywords": [
+    "async",
+    "queue",
+    "await",
+    "iterable",
+    "FIFO",
+    "event-driven",
+    "asynchronous",
+    "TypeScript",
+    "event-queue",
+    "task-queue",
+    "message-queue"
+  ]
 }
