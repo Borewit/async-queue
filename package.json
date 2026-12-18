@@ -43,7 +43,7 @@
   "packageManager": "yarn@4.6.0",
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "del-cli": "^8.0.1",
     "publint": "^0.3.25",
